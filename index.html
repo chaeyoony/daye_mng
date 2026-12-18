@@ -770,6 +770,13 @@ const SB = supabase.createClient(
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZveWRsaWNtYmF1bHZxYXhoc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg2NzM3MzAsImV4cCI6MjEwNDI0OTczMH0.N0_PTcM46JGIkDG2iXtpC_zm4b0lRsR4j2TOEcPazPA'
 );
 
+// 집안일 전용 저장소: worknstudy(채윤 사이트)와 같은 DB를 사용 → 두 사이트에서 집안일이 공유됨
+// (chores, chore_records 테이블만 이쪽을 사용하고, 나머지 데이터는 위의 SB를 그대로 사용)
+const SBC = supabase.createClient(
+  'https://pssnnrtfsrjzonogqkhd.supabase.co',
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBzc25ucnRmc3Jqem9ub2dxa2hkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE1NjY1NTMsImV4cCI6MjA5NzE0MjU1M30.oE6xieBXTiDoSYOdt5zCuwqaioj666QrGeUqY-kIAa8'
+);
+
 // ============================================================
 // MODES CONFIG
 // ============================================================
@@ -2336,20 +2343,24 @@ async function htMoveMonth(dir) {
   htRenderCurrent();
 }
 
+// worknstudy의 chores에는 color 컬럼이 없어서, 순서대로 색을 자동 지정
+function htChoreColor(c,i){ return {...c, color:HT_COLORS[i%HT_COLORS.length]}; }
+function htChoreName(c){ return c.name+(c.detail?` (${c.detail})`:''); }
 async function htLoadChores() {
-  const {data}=await SB.from('chores').select('*').order('sort_order');
-  htChores=data||[];
+  const {data}=await SBC.from('chores').select('*').order('sort_order',{ascending:true}).order('created_at',{ascending:true});
+  htChores=(data||[]).map(htChoreColor);
 }
 async function htLoadHabits() {
   const {data}=await SB.from('habits').select('*').order('sort_order');
   htHabits=data||[];
 }
 async function htLoadCRecords() {
-  const {data}=await SB.from('chore_records').select('*').gte('date',`${htYear}-01-01`).lte('date',`${htYear}-12-31`);
+  // worknstudy DB에는 done 컬럼이 없음: 기록(row)이 있으면 완료, 없으면 미완료
+  const {data}=await SBC.from('chore_records').select('*').gte('date',`${htYear}-01-01`).lte('date',`${htYear}-12-31`);
   htCRecords={};
   (data||[]).forEach(r => {
     if(!htCRecords[r.date]) htCRecords[r.date]={};
-    htCRecords[r.date][r.chore_id]=r;
+    htCRecords[r.date][r.chore_id]={...r,done:true};
   });
 }
 async function htLoadHRecords() {
@@ -2427,7 +2438,7 @@ function htRenderChoreCalGrid() {
     const trueDow=new Date(ds+'T00:00:00').getDay(); // 0=일 ... 6=토 (달력 배치 순서와 무관하게 실제 요일로 색 판단)
     const dateColor=trueDow===0?'#ef4444':trueDow===6?'#3b82f6':'var(--text)';
     const chips=htChores.filter(c=>recs[c.id]?.done)
-      .map(c=>`<div class="ht-name-chip" style="background:${c.color}20;color:${c.color};border:1px solid ${c.color}40">${c.name}</div>`).join('');
+      .map(c=>`<div class="ht-name-chip" style="background:${c.color}20;color:${c.color};border:1px solid ${c.color}40">${htChoreName(c)}</div>`).join('');
     html+=`<div class="ht-cell${isToday?' today':''}" onclick="htOpenDaySheet('${ds}')">
       <div class="ht-cell-date" style="color:${dateColor}">${d}</div>
       <div class="ht-chip-col">${chips}</div>
@@ -2475,7 +2486,7 @@ function htRenderChoreDetail() {
     }).join('');
     const cnt=daysArr.filter(ds=>htCRecords[ds]?.[c.id]?.done).length;
     return `<div class="ht-detail-row">
-      <div class="ht-detail-label"><span style="color:${c.color};margin-right:6px">●</span>${c.name} <span style="font-size:12px;color:var(--sub);font-weight:400">${cnt}/${days}일</span></div>
+      <div class="ht-detail-label"><span style="color:${c.color};margin-right:6px">●</span>${htChoreName(c)} <span style="font-size:12px;color:var(--sub);font-weight:400">${cnt}/${days}일</span></div>
       <div class="ht-detail-dots">${dots}</div>
       <button class="btn btn-ghost btn-xs" onclick="htDeleteItem('chore','${c.id}')">삭제</button>
     </div>`;
@@ -2510,7 +2521,7 @@ function htOpenDaySheet(ds) {
     const done=recs[c.id]?.done;
     return `<div class="ht-day-item">
       <div class="ht-day-dot" style="background:${done?c.color:'#e2e8f0'};border:2px solid ${c.color}" onclick="htToggleChoreDot('${ds}','${c.id}',false,true)"></div>
-      <div class="ht-day-name">${c.name}</div>
+      <div class="ht-day-name">${htChoreName(c)}</div>
       <span style="font-size:13px;color:${done?'var(--success)':'var(--sub)'}">${done?'완료':'미완료'}</span>
     </div>`;
   }).join('') || '<div style="color:var(--sub)">항목이 없습니다</div>';
@@ -2546,14 +2557,15 @@ function htCloseHabitDaySheet() {
 async function htToggleChoreDot(ds, cid, fromDetail=false, fromSheet=false) {
   if(!htCRecords[ds]) htCRecords[ds]={};
   const cur=htCRecords[ds][cid];
-  const done=!cur?.done;
   if(cur) {
-    await SB.from('chore_records').update({done}).eq('id',cur.id);
-    cur.done=done;
+    // 완료 취소 = 기록 삭제 (worknstudy와 같은 방식)
+    const {error}=await SBC.from('chore_records').delete().eq('chore_id',cid).eq('date',ds);
+    if(error){ alert('저장 실패'); return; }
+    delete htCRecords[ds][cid];
   } else {
-    const nr={id:uid(),chore_id:cid,date:ds,done};
-    await SB.from('chore_records').insert(nr);
-    htCRecords[ds][cid]=nr;
+    const {data,error}=await SBC.from('chore_records').insert({chore_id:cid,date:ds}).select().single();
+    if(error){ alert('저장 실패'); return; }
+    htCRecords[ds][cid]={...data,done:true};
   }
   if(fromSheet) {
     htOpenDaySheet(ds);      // 시트 재렌더
@@ -2588,6 +2600,8 @@ function htOpenAddItem() {
   htSelectedColor=HT_COLORS[0];
   document.getElementById('ht-add-title').textContent=type==='chore'?'집안일 항목 추가':'영양제 항목 추가';
   document.getElementById('ht-add-name').value='';
+  // 집안일은 색이 자동 지정되므로 색상 선택은 영양제일 때만 보임
+  document.getElementById('ht-color-picker').parentElement.style.display=type==='chore'?'none':'';
   // Color picker
   document.getElementById('ht-color-picker').innerHTML=HT_COLORS.map(c=>
     `<div onclick="htSelectColor('${c}')" style="width:28px;height:28px;border-radius:50%;background:${c};cursor:pointer;border:3px solid ${c===htSelectedColor?'#000':'transparent'}"></div>`
@@ -2603,13 +2617,17 @@ function htSelectColor(c) {
 async function htConfirmAddItem() {
   const name=document.getElementById('ht-add-name').value.trim();
   if(!name) { alert('이름을 입력하세요'); return; }
-  const obj={id:uid(), name, color:htSelectedColor, sort_order: htAddType==='chore'?htChores.length:htHabits.length};
-  const table=htAddType==='chore'?'chores':'habits';
-  const {error}=await SB.from(table).insert(obj);
-  if(error){ alert('저장 실패: '+error.message); return; }
-  // DB 재로드 없이 로컬 배열에 즉시 추가 (타이밍 문제 방지)
-  if(htAddType==='chore') htChores.push(obj);
-  else htHabits.push(obj);
+  if(htAddType==='chore') {
+    const {data,error}=await SBC.from('chores').insert({name, detail:'', sort_order:htChores.length}).select().single();
+    if(error){ alert('저장 실패: '+error.message); return; }
+    htChores.push(htChoreColor(data,htChores.length));
+  } else {
+    const obj={id:uid(), name, color:htSelectedColor, sort_order:htHabits.length};
+    const {error}=await SB.from('habits').insert(obj);
+    if(error){ alert('저장 실패: '+error.message); return; }
+    // DB 재로드 없이 로컬 배열에 즉시 추가 (타이밍 문제 방지)
+    htHabits.push(obj);
+  }
   document.getElementById('ht-add-name').value='';
   closeModal('ht-add-overlay');
   // 추가한 타입의 서브탭으로 전환 후 두 뷰 모두 업데이트
@@ -2622,8 +2640,9 @@ async function htConfirmAddItem() {
 // Delete item
 async function htDeleteItem(type, id) {
   if(!confirm('항목을 삭제하시겠습니까?')) return;
+  const client=type==='chore'?SBC:SB;
   const table=type==='chore'?'chores':'habits';
-  await SB.from(table).delete().eq('id',id);
+  await client.from(table).delete().eq('id',id);
   if(type==='chore') await htLoadChores();
   else await htLoadHabits();
   htRenderCurrent();
@@ -2649,14 +2668,15 @@ function htOpenReorder() {
 async function htConfirmReorder() {
   const listEl=document.getElementById('ht-reorder-list');
   const ids=[...listEl.children].map(el=>el.dataset.id);
+  const client=htReorderType==='chore'?SBC:SB;
   const table=htReorderType==='chore'?'chores':'habits';
   const arr=htReorderType==='chore'?htChores:htHabits;
   for(let i=0;i<ids.length;i++) {
-    await SB.from(table).update({sort_order:i}).eq('id',ids[i]);
+    await client.from(table).update({sort_order:i}).eq('id',ids[i]);
     const item=arr.find(x=>x.id===ids[i]);
     if(item) item.sort_order=i;
   }
-  if(htReorderType==='chore') htChores.sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
+  if(htReorderType==='chore') { htChores.sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)); htChores=htChores.map(htChoreColor); }
   else htHabits.sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
   closeModal('ht-reorder-overlay');
   htRenderCurrent();
