@@ -707,6 +707,7 @@ html,body{overflow-x:hidden}
   <div class="modal">
     <h3 id="ht-add-title">항목 추가</h3>
     <div class="form-group"><label>이름</label><input type="text" id="ht-add-name" placeholder="항목 이름"></div>
+    <div class="form-group" id="ht-add-detail-wrap"><label>세부내용 (선택)</label><input type="text" id="ht-add-detail" placeholder="예: 수건, 주 2회"></div>
     <div class="form-group"><label>색상</label>
       <div style="display:flex;gap:6px;flex-wrap:wrap" id="ht-color-picker"></div>
     </div>
@@ -2488,6 +2489,7 @@ function htRenderChoreDetail() {
     return `<div class="ht-detail-row">
       <div class="ht-detail-label"><span style="color:${c.color};margin-right:6px">●</span>${htChoreName(c)} <span style="font-size:12px;color:var(--sub);font-weight:400">${cnt}/${days}일</span></div>
       <div class="ht-detail-dots">${dots}</div>
+      <button class="btn btn-ghost btn-xs" onclick="htOpenEditChore('${c.id}')">수정</button>
       <button class="btn btn-ghost btn-xs" onclick="htDeleteItem('chore','${c.id}')">삭제</button>
     </div>`;
   }).join('') || '<div style="color:var(--sub);font-size:14px">항목이 없습니다. 항목을 추가해보세요.</div>';
@@ -2594,12 +2596,24 @@ async function htToggleHabitDot(ds, hid, fromDetail=false, fromSheet=false) {
 }
 
 // Add item
+let htEditChoreId=null;
+function htOpenEditChore(id) {
+  const c=htChores.find(x=>String(x.id)===String(id)); if(!c) return;
+  htOpenAddItem();
+  htEditChoreId=c.id;
+  document.getElementById('ht-add-title').textContent='집안일 수정';
+  document.getElementById('ht-add-name').value=c.name||'';
+  document.getElementById('ht-add-detail').value=c.detail||'';
+}
 function htOpenAddItem() {
+  htEditChoreId=null;
   const type=htSubTab;
   htAddType=type;
   htSelectedColor=HT_COLORS[0];
   document.getElementById('ht-add-title').textContent=type==='chore'?'집안일 항목 추가':'영양제 항목 추가';
   document.getElementById('ht-add-name').value='';
+  document.getElementById('ht-add-detail').value='';
+  document.getElementById('ht-add-detail-wrap').style.display=type==='chore'?'':'none';
   // 집안일은 색이 자동 지정되므로 색상 선택은 영양제일 때만 보임
   document.getElementById('ht-color-picker').parentElement.style.display=type==='chore'?'none':'';
   // Color picker
@@ -2617,8 +2631,19 @@ function htSelectColor(c) {
 async function htConfirmAddItem() {
   const name=document.getElementById('ht-add-name').value.trim();
   if(!name) { alert('이름을 입력하세요'); return; }
+  const detail=document.getElementById('ht-add-detail').value.trim();
+  if(htEditChoreId) {
+    const {error}=await SBC.from('chores').update({name, detail}).eq('id',htEditChoreId);
+    if(error){ alert('수정 실패: '+error.message); return; }
+    const c=htChores.find(x=>String(x.id)===String(htEditChoreId)); if(c){ c.name=name; c.detail=detail; }
+    htEditChoreId=null;
+    closeModal('ht-add-overlay');
+    htRenderCalView();
+    htRenderDetailView();
+    return;
+  }
   if(htAddType==='chore') {
-    const {data,error}=await SBC.from('chores').insert({name, detail:'', sort_order:htChores.length}).select().single();
+    const {data,error}=await SBC.from('chores').insert({name, detail, sort_order:htChores.length}).select().single();
     if(error){ alert('저장 실패: '+error.message); return; }
     htChores.push(htChoreColor(data,htChores.length));
   } else {
