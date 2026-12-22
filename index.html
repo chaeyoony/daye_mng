@@ -188,16 +188,16 @@ input,select,textarea{font-family:inherit}
 .ht-tab-btn.active{color:var(--accent);border-bottom-color:var(--accent)}
 .ht-sub-btn{padding:6px 16px;border:1.5px solid var(--border);border-radius:20px;font-size:13px;background:none;color:var(--sub);cursor:pointer;transition:.15s}
 .ht-sub-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
-.ht-cal-dow-row{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:2px}
+.ht-cal-dow-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-bottom:2px}
 .ht-cal-dow{text-align:center;font-size:11px;font-weight:600;color:var(--sub);padding:4px}
-.ht-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
-.ht-cell{min-height:70px;background:var(--card);border:0.5px solid var(--border);border-radius:6px;padding:4px;font-size:11px}
+.ht-cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.ht-cell{min-width:0;overflow:hidden;min-height:70px;background:var(--card);border:0.5px solid var(--border);border-radius:6px;padding:4px;font-size:11px}
 .ht-cell.today{border:2px solid var(--accent);background:var(--accent-light)}
 .ht-cell-date{font-weight:700;margin-bottom:2px;font-size:11px}
 .ht-dot-row{display:flex;flex-wrap:wrap;gap:2px}
 .ht-dot{width:10px;height:10px;border-radius:50%;cursor:pointer}
 .ht-chip-col{display:flex;flex-direction:column;gap:2px;margin-top:2px}
-.ht-name-chip{font-size:10px;font-weight:600;padding:1px 5px;border-radius:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;line-height:1.5}
+.ht-name-chip{font-size:10px;font-weight:600;padding:1px 5px;border-radius:8px;white-space:normal;overflow-wrap:anywhere;word-break:normal;max-width:100%;line-height:1.4}
 .ht-detail-row{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--card);border:1px solid var(--border);border-radius:10px;margin-bottom:8px}
 .ht-detail-label{flex:1;font-size:14px;font-weight:600}
 .ht-detail-dots{display:flex;flex-wrap:wrap;gap:4px;flex:2}
